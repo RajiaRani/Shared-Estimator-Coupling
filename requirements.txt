@@ -1,0 +1,14 @@
+# Core numerics
+numpy>=1.24
+scipy>=1.10
+torch>=2.1
+
+# Vision / model backbones
+timm>=0.9            # OpenCLIP ViT backbones (clip_b16 ... clip_bigg14)
+transformers>=4.40   # DINOv2 backbones + Pythia language models
+datasets>=2.18       # ImageNet-1k / Food-101 / EuroSAT / Pile-10k loading
+pillow>=9.5          # image decoding
+
+# Config / IO
+pyyaml>=6.0
+filelock>=3.12       # SoftFileLock for dataset caching on networked filesystems

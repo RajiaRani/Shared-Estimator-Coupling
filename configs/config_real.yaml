@@ -1,0 +1,47 @@
+# Real-data extraction config (cross-scale SAE / ViT).
+# extract_real.py reads this. One entry per model rung; the sbatch array
+# index selects which model a task extracts.
+
+# --- corpus (loaded via HF `datasets`, cached in $HF_HOME — NO filesystem path needed) ---
+dataset: "ILSVRC/imagenet-1k"   # gated: run `hf auth login` + accept terms once
+# ROBUST OFFLINE DEFAULT: use the 50k validation split (all 1000 classes) for everything,
+# split into two DISJOINT slices. Avoids the 150GB train download AND the compute-node
+# internet requirement for streaming. One ~6GB login-node download, then jobs run offline.
+train_from_val: true            # SAE-train from a disjoint slice of val (offline-safe)
+n_match:     10000              # held-out val slice -> matching + geometry
+n_sae_train: 40000              # disjoint val slice  -> SAE-training activations
+seed: 0
+# CRITICAL: load ONLY the validation parquet shards. `load_dataset(...,split='validation')`
+# pulls ALL 294 train shards (~145GB) first — so we download just val
+#   hf download ILSVRC/imagenet-1k --repo-type dataset --include "data/validation-*.parquet"
+# and read those files directly (glob is relative to $HF_HOME):
+val_parquet_glob: "hub/datasets--ILSVRC--imagenet-1k/snapshots/*/data/validation-*.parquet"
+# If compute nodes HAVE internet and you want a bigger SAE-train set instead:
+#   train_from_val: false
+#   n_train: 200000             # streamed slice of the train split (needs compute-node internet)
+
+# --- what to extract ---
+rhos: [0.5, 0.75]               # relative-depth layers (CLS token at each)
+batch: 64
+dtype: "float16"                # inference dtype on GPU; activations saved as float16
+out_dir: "activations"          # written next to the script: activations/acts_<key>.npz
+
+# --- the model ladders (array index = position in this list) ---
+# key           backend   hf id (resolved from $HF_HOME cache)
+models:
+  - {key: clip_b16,   backend: timm, id: "vit_base_patch16_clip_224.laion2b"}      # CLIP rung1  86M  /16
+  - {key: clip_l14,   backend: timm, id: "vit_large_patch14_clip_224.laion2b"}     # CLIP rung2 304M  /14
+  - {key: clip_h14,   backend: timm, id: "vit_huge_patch14_clip_224.laion2b"}      # CLIP rung3 632M  /14
+  - {key: clip_g14,   backend: timm, id: "vit_giant_patch14_clip_224.laion2b"}     # CLIP rung4 1.0B  /14
+  - {key: clip_bigg14,backend: timm, id: "vit_gigantic_patch14_clip_224.laion2b"}  # CLIP rung5 1.8B  /14
+  - {key: dino_s,     backend: hf,   id: "facebook/dinov2-small"}                   # DINOv2 rung1 21M
+  - {key: dino_b,     backend: hf,   id: "facebook/dinov2-base"}                    # DINOv2 rung2 86M
+  - {key: dino_l,     backend: hf,   id: "facebook/dinov2-large"}                   # DINOv2 rung3 300M
+  - {key: dino_g,     backend: hf,   id: "facebook/dinov2-giant"}                   # DINOv2 rung4 1.1B
+  # --- optional supervised ladder (uncomment to include; note augreg/augreg2 mix) ---
+  # - {key: sup_b,    backend: timm, id: "vit_base_patch16_224.augreg2_in21k_ft_in1k"}
+  # - {key: sup_l,    backend: timm, id: "vit_large_patch16_224.augreg_in21k_ft_in1k"}
+
+# --- seed-denominator: extra SAE seeds are trained downstream on these anchors ---
+seed_denominator_models: [clip_l14, dino_b]
+seed_denominator_seeds: [0, 1, 2]
