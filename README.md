@@ -1,5 +1,9 @@
 # Shared-Estimator Coupling Can Inflate Reproducibility-Transfer Associations in Sparse Autoencoders
 
+<p align="center"><img src="assets/fig1.png" width="100%"></p>
+
+<p align="center"><b>Figure 1.</b> One shared estimator reads both reproducibility and transfer.</p>
+
 Official code for our AAAI-27 Main Technical Track paper. The paper shows that using **one shared correlation
 estimator** to measure both SAE **reproducibility** (across seeds) and cross-model
 **transfer** (across scale) can *couple* the two measurements and inflate their
